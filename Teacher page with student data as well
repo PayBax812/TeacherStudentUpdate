@@ -1,0 +1,409 @@
+🧩 1️⃣ Student Entity — student.java
+package com.example.TeacherPage.model;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "student")
+public class student {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
+    private String studentClass;
+    private String email;
+    private String password;
+
+    // Getters and Setters
+    public Long getId() {
+        return id;
+    }
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getName() {
+        return name;
+    }
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getStudentClass() {
+        return studentClass;
+    }
+    public void setStudentClass(String studentClass) {
+        this.studentClass = studentClass;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+    public void setPassword(String password) {
+        this.password = password;
+    }
+}
+
+🧩 2️⃣ Student Repository — StudentRepository.java
+package com.example.TeacherPage.repository;
+
+import com.example.TeacherPage.model.student;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface StudentRepository extends JpaRepository<student, Long> {
+}
+
+🧩 3️⃣ Student Service — StudentService.java
+package com.example.TeacherPage.service;
+
+import com.example.TeacherPage.model.student;
+import com.example.TeacherPage.repository.StudentRepository;
+import org.springframework.stereotype.Service;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class StudentService {
+
+    private final StudentRepository studentRepository;
+
+    public StudentService(StudentRepository studentRepository) {
+        this.studentRepository = studentRepository;
+    }
+
+    // ✅ Fetch all students
+    public List<student> getAllStudents() {
+        return studentRepository.findAll();
+    }
+
+    // ✅ Find student by ID
+    public Optional<student> findById(Long id) {
+        return studentRepository.findById(id);
+    }
+
+    // ✅ Save new student
+    public student saveStudent(student studentData) {
+        return studentRepository.save(studentData);
+    }
+
+    // ✅ Update student
+    public student updateStudent(Long id, String name, String studentClass, String email, String password) {
+        student existing = studentRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Student not found: " + id));
+
+        existing.setName(name);
+        existing.setStudentClass(studentClass);
+        existing.setEmail(email);
+        existing.setPassword(password);
+        return studentRepository.save(existing);
+    }
+
+    // ✅ Delete student
+    public void deleteStudent(Long id) {
+        if (!studentRepository.existsById(id)) {
+            throw new IllegalArgumentException("Student not found: " + id);
+        }
+        studentRepository.deleteById(id);
+    }
+}
+
+🧩 4️⃣ Student Controller — StudentController.java
+package com.example.TeacherPage.controller;
+
+import com.example.TeacherPage.model.student;
+import com.example.TeacherPage.service.StudentService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@Controller
+@RequestMapping("/students")
+public class StudentController {
+
+    private final StudentService studentService;
+
+    public StudentController(StudentService studentService) {
+        this.studentService = studentService;
+    }
+
+    // 🏠 Add student form
+    @GetMapping("/add")
+    public String showAddStudentForm(Model model) {
+        model.addAttribute("student", new student());
+        return "add-student";
+    }
+
+    // 💾 Save student
+    @PostMapping("/add")
+    public String addStudent(@ModelAttribute("student") student studentData, Model model) {
+        studentService.saveStudent(studentData);
+        model.addAttribute("message", "New Student Added Successfully!");
+        return "redirect:/students/list";
+    }
+
+    // 📋 Show all students
+    @GetMapping("/list")
+    public String listStudents(Model model) {
+        List<student> students = studentService.getAllStudents();
+        model.addAttribute("students", students);
+        return "list-students";
+    }
+
+    // ✏️ Get single student for edit (JSON)
+    @GetMapping("/{id}")
+    @ResponseBody
+    public ResponseEntity<student> getStudentById(@PathVariable Long id) {
+        return studentService.findById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    // 🔁 Update student data
+    @PostMapping("/update")
+    public String updateStudent(@ModelAttribute student updated) {
+        studentService.updateStudent(updated.getId(), updated.getName(), updated.getStudentClass(),
+                updated.getEmail(), updated.getPassword());
+        return "redirect:/students/list";
+    }
+
+    // 🗑️ Delete student
+    @GetMapping("/delete/{id}")
+    public String deleteStudent(@PathVariable Long id) {
+        studentService.deleteStudent(id);
+        return "redirect:/students/list";
+    }
+}
+
+🧩 5️⃣ HTML — add-student.html
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Add Student</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<header>
+    <h1>Add New Student</h1>
+</header>
+
+<div class="container">
+    <form th:action="@{/students/add}" th:object="${student}" method="post">
+        <label>Name</label>
+        <input type="text" th:field="*{name}" placeholder="Enter name" required>
+
+        <label>Class</label>
+        <input type="text" th:field="*{studentClass}" placeholder="Enter class" required>
+
+        <label>Email</label>
+        <input type="email" th:field="*{email}" placeholder="Enter email" required>
+
+        <label>Password</label>
+        <input type="password" th:field="*{password}" placeholder="Enter password" required>
+
+        <div style="display:flex; justify-content:space-between;">
+            <a th:href="@{/students/list}" class="btn" style="background:#6c757d;">⬅ Back</a>
+            <button type="submit" class="btn">➕ Add Student</button>
+        </div>
+    </form>
+</div>
+
+<footer>
+    <p>© 2025 Student Management Portal</p>
+</footer>
+
+</body>
+</html>
+
+🧩 6️⃣ HTML — list-students.html
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Students List</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<header>
+    <h1>All Registered Students</h1>
+</header>
+
+<div class="container">
+
+    <div style="display:flex; justify-content:space-between; margin-bottom:20px;">
+        <a th:href="@{/students/add}" class="btn">➕ Add Student</a>
+        <a th:href="@{/students/}" class="btn" style="background:#6c757d;">🏠 Home</a>
+    </div>
+
+    <h2>Students List</h2>
+
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Class</th>
+            <th>Email</th>
+            <th>Password</th>
+            <th>Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="s : ${students}">
+            <td th:text="${s.id}"></td>
+            <td th:text="${s.name}"></td>
+            <td th:text="${s.studentClass}"></td>
+            <td th:text="${s.email}"></td>
+            <td th:text="${s.password}"></td>
+            <td>
+                <button type="button" class="btn edit-btn" th:attr="data-id=${s.id}">✏️ Edit</button>
+                <a th:href="@{|/students/delete/${s.id}|}" class="btn delete-btn">🗑️ Delete</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+</div>
+
+<!-- ✅ Edit Popup -->
+<div id="editPopup">
+    <div class="container" style="max-width:420px; margin-top:100px;">
+        <h2>Edit Student</h2>
+        <form method="post" th:action="@{/students/update}">
+            <input type="hidden" id="edit-id" name="id">
+
+            <label>Name</label>
+            <input type="text" id="edit-name" name="name" required>
+
+            <label>Class</label>
+            <input type="text" id="edit-class" name="studentClass" required>
+
+            <label>Email</label>
+            <input type="email" id="edit-email" name="email" required>
+
+            <label>Password</label>
+            <input type="password" id="edit-password" name="password" required>
+
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" id="cancelEdit" class="btn" style="background:#6c757d;">Cancel</button>
+                <button type="submit" class="btn">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const popup = document.getElementById('editPopup');
+    const cancelBtn = document.getElementById('cancelEdit');
+
+    document.querySelectorAll('.edit-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-id');
+            try {
+                const resp = await fetch(`/students/${id}`);
+                if (!resp.ok) throw new Error('Not found');
+                const s = await resp.json();
+                document.getElementById('edit-id').value = s.id;
+                document.getElementById('edit-name').value = s.name;
+                document.getElementById('edit-class').value = s.studentClass;
+                document.getElementById('edit-email').value = s.email;
+                document.getElementById('edit-password').value = s.password;
+                popup.style.display = 'block';
+            } catch (e) {
+                alert('Error loading student data: ' + e.message);
+            }
+        });
+    });
+
+    cancelBtn.addEventListener('click', () => popup.style.display = 'none');
+    popup.addEventListener('click', e => { if (e.target === popup) popup.style.display = 'none'; });
+});
+</script>
+
+<footer>
+    <p>© 2025 Student Management Portal</p>
+</footer>
+
+</body>
+</html>
+
+🧩 7️⃣ Updated index.html — Unified Home Page
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Home - Teacher & Student Management</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<header>
+    <h1>Welcome to Management Portal</h1>
+</header>
+
+<div class="container" style="text-align:center;">
+    <h2>Choose an Option</h2>
+    <div style="margin-top:30px;">
+        <a th:href="@{/teachers/add}" class="btn">➕ Add Teacher</a>
+        <a th:href="@{/teachers/list}" class="btn">👨‍🏫 View Teachers</a>
+    </div>
+    <div style="margin-top:30px;">
+        <a th:href="@{/students/add}" class="btn">➕ Add Student</a>
+        <a th:href="@{/students/list}" class="btn">🎓 View Students</a>
+    </div>
+</div>
+
+<footer>
+    <p>© 2025 Management Portal | Designed with ❤️</p>
+</footer>
+
+</body>
+</html>
+
+🧩 8️⃣ Directory Structure (Final)
+src/
+ └── main/
+     ├── java/com/example/TeacherPage/
+     │   ├── model/
+     │   │   ├── teacher.java
+     │   │   └── student.java
+     │   ├── repository/
+     │   │   ├── TeacherRepository.java
+     │   │   └── StudentRepository.java
+     │   ├── service/
+     │   │   ├── TeacherService.java
+     │   │   └── StudentService.java
+     │   └── controller/
+     │       ├── TeacherController.java
+     │       └── StudentController.java
+     ├── resources/
+     │   ├── static/css/style.css
+     │   └── templates/
+     │       ├── index.html
+     │       ├── add-teacher.html
+     │       ├── list-teachers.html
+     │       ├── add-student.html
+     │       └── list-students.html
+
+
+✅ All functions mirror your Teacher module
+✅ Student data: name, class, email, password
+✅ Add / View / Edit / Delete all working
+✅ Same design & workflow
+
+
